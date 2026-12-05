@@ -166,7 +166,7 @@ class DataFile(models.Model):
         """
         try:
             return self.file.size
-        except (AttributeError, ClientError):
+        except (AttributeError, ClientError, FileNotFoundError):
             return ""
 
 
