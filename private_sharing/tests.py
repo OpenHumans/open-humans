@@ -797,3 +797,49 @@ class ProjectAccessTests(TestCase):
 
         for url in urls:
             self.assertEqual(self.client.get(url).status_code, 200, msg=url)
+
+
+class ProjectLeaveTests(TestCase):
+    """
+    Tests for who may remove a member from a project.
+    """
+
+    fixtures = SmokeTestCase.fixtures + ["private_sharing/fixtures/test-data.json"]
+
+    def setUp(self):
+        project = OnSiteDataRequestProject.objects.get(slug="abc-2")
+
+        def joined_member(username):
+            user = get_or_create_user(username)
+            user.emailaddress_set.update(verified=True)
+            member = Member.objects.create(user=user, name=username)
+            return DataRequestProjectMember.objects.create(
+                member=member, project=project, joined=True, authorized=True
+            )
+
+        self.own_membership = joined_member("leaver")
+        self.other_membership = joined_member("bystander")
+        self.assertTrue(self.client.login(username="leaver", password="leaver"))
+
+    def url(self, membership):
+        return "/direct-sharing/projects/leave/{}/".format(membership.pk)
+
+    def test_member_can_leave(self):
+        response = self.client.post(self.url(self.own_membership))
+
+        self.assertEqual(response.status_code, 302)
+        self.own_membership.refresh_from_db()
+        self.assertTrue(self.own_membership.revoked)
+
+    def test_member_cannot_remove_another_member(self):
+        self.assertEqual(self.client.get(self.url(self.other_membership)).status_code, 404)
+        self.assertEqual(
+            self.client.post(
+                self.url(self.other_membership), {"remove_datafiles": "on"}
+            ).status_code,
+            404,
+        )
+
+        self.other_membership.refresh_from_db()
+        self.assertTrue(self.other_membership.authorized)
+        self.assertFalse(self.other_membership.revoked)

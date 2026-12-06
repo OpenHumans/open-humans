@@ -580,6 +580,11 @@ class ProjectLeaveView(PrivateMixin, DetailView):
     template_name = "private_sharing/leave-project.html"
     model = DataRequestProjectMember
 
+    def get_queryset(self):
+        return DataRequestProjectMember.objects.filter(
+            member=self.request.user.member
+        )
+
     # pylint: disable=unused-argument
     def post(self, *args, **kwargs):
         project_member = self.get_object()
