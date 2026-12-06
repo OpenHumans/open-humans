@@ -722,6 +722,13 @@ class ProjectNameEscapingTests(TestCase):
         self.assertIn("&lt;script&gt;", html)
 
 
+class AllowedHostsTests(TestCase):
+    def test_unknown_host_is_refused(self):
+        response = self.client.get("/", HTTP_HOST="attacker.example")
+
+        self.assertEqual(response.status_code, 400)
+
+
 class ActivityPageTests(TestCase):
     fixtures = ["open_humans/fixtures/test-data.json"]
 
