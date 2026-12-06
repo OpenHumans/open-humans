@@ -230,21 +230,6 @@
       </div>
       <hr>
     {% endif %}
-    {% if notebooks %}
-      <h2>Notebooks</h2>
-      <p>You can explore your data from {{ project.name }} with the
-        following <a href="{% url 'activity' 'junos-personal-data-exploratory' %}">personal
-        data notebooks</a>.
-      </p>
-      <ul>
-      {% for notebook in notebooks %}
-        <li><a href="{{ notebook.details_url }}">{{ notebook.name }}</a>
-          by <a href="{% url 'member-detail-direct' notebook.user %}">{{ notebook.user }}</a>
-        </li>
-      {% endfor %}
-      </ul>
-      <hr>
-    {% endif %}
     <h2>Recent Members</h2>
     <div class="d-flex py-2">
       {% for member in recent_members %}

@@ -691,3 +691,13 @@ class CsrfErrorTests(TestCase):
         response = self.client.post("/account/logout/", {})
 
         self.assertEqual(response.status_code, 403)
+
+
+class ActivityPageTests(TestCase):
+    fixtures = ["open_humans/fixtures/test-data.json"]
+
+    def test_activity_page_makes_no_outbound_requests(self):
+        with patch("requests.get", side_effect=AssertionError("outbound request")):
+            response = self.client.get("/activity/favorite-trance-tracks/")
+
+        self.assertEqual(response.status_code, 200)
