@@ -14,7 +14,6 @@ from django.views.generic.detail import DetailView
 from django.views.generic.edit import DeleteView, FormView
 
 import feedparser
-import requests
 
 from common.activities import activity_from_data_request_project
 from common.mixins import LargePanelMixin, NeverCacheMixin, PrivateMixin
@@ -294,23 +293,6 @@ class ActivityView(NeverCacheMixin, DetailView):
                 self.project_member.set_visibility(visible_status=visible_status)
         return redirect(request.path)
 
-    def get_notebooks(self):
-        """
-        Get information about notebooks using this project as a source.
-        """
-        resp = requests.get(
-            "https://exploratory.openhumans.org/notebook_by_source/",
-            params={"source": self.project.name},
-        )
-        if not resp.status_code == 200:
-            return None
-
-        notebooks = resp.json()["notebooks"]
-        for notebook in notebooks:
-            if notebook["name"].endswith(".ipynb"):
-                notebook["name"] = notebook["name"][:-6]
-        return notebooks
-
     def get_recent_members(self):
         """
         Get recent project members.
@@ -345,7 +327,6 @@ class ActivityView(NeverCacheMixin, DetailView):
 
         context.update(
             {
-                "notebooks": self.get_notebooks(),
                 "public_count": public_count(self.project),
                 "recent_members": self.get_recent_members(),
                 "requesting_projects": requesting_projects_filtered,
