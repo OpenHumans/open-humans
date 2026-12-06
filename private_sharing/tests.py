@@ -19,6 +19,7 @@ from common.testing import BrowserTestCase, get_or_create_user, SmokeTestCase
 from data_import.models import DataType
 from open_humans.models import Member
 
+from .forms import DirectUploadDataFileForm
 from .models import (
     DataRequestProject,
     DataRequestProjectMember,
@@ -815,6 +816,35 @@ class ProjectAccessTests(TestCase):
 
         for url in urls:
             self.assertEqual(self.client.get(url).status_code, 200, msg=url)
+
+
+class DirectUploadFilenameTests(TestCase):
+    """
+    The direct-upload filename becomes part of the S3 key, so it must be a
+    plain file name.
+    """
+
+    fixtures = SmokeTestCase.fixtures + ["private_sharing/fixtures/test-data.json"]
+
+    def filename_errors(self, filename):
+        project = OnSiteDataRequestProject.objects.get(slug="abc-2")
+        form = DirectUploadDataFileForm(data={"filename": filename}, project=project)
+        form.is_valid()
+        return form.errors.get("filename")
+
+    def test_plain_filename_is_accepted(self):
+        self.assertIsNone(self.filename_errors("genome-2026.txt.gz"))
+
+    def test_path_filenames_are_rejected(self):
+        for filename in [
+            "../../direct-sharing-7/abc/genome.txt",
+            "subdir/file.txt",
+            "/etc/passwd",
+            "..",
+            ".",
+            "back\\slash.txt",
+        ]:
+            self.assertIsNotNone(self.filename_errors(filename), msg=filename)
 
 
 class ProjectLeaveTests(TestCase):

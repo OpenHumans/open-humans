@@ -512,6 +512,18 @@ class DirectUploadDataFileForm(UploadDataFileBaseForm):
 
     filename = forms.CharField(label="File name", required=True)
 
+    def clean_filename(self):
+        """
+        The file name becomes part of the file's S3 key, so it must not name
+        a path.
+        """
+        filename = self.cleaned_data["filename"]
+        if "/" in filename or "\\" in filename or filename in (".", ".."):
+            raise forms.ValidationError(
+                "The file name cannot contain a path or slashes."
+            )
+        return filename
+
 
 class DirectUploadDataFileCompletionForm(forms.Form):
     """
