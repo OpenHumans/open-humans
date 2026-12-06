@@ -119,10 +119,6 @@ class SmokeTests(SmokeTestCase):
     authenticated_urls = redirect_urls + [
         "/account/password/change/",
         "/account/password/set/",
-        (
-            "/oauth2/authorize/?origin=external&response_type=code"
-            "&scope=go-viral%20read%20write&client_id=example-id-15"
-        ),
     ]
 
     @override_settings(
@@ -763,6 +759,41 @@ class ProjectTokenScopeTests(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertIn("/account/login/", response["Location"])
+
+
+class OAuth2EndpointTests(TestCase):
+    """
+    Only the endpoints projects use are mounted under /oauth2/; clients are
+    created by staff through project setup, not by members.
+    """
+
+    def setUp(self):
+        user = get_or_create_user("oauthmember")
+        Member.objects.create(user=user, name="OAuth Member")
+        self.client.force_login(user)
+
+    def test_client_management_endpoints_are_not_mounted(self):
+        for url in [
+            "/oauth2/applications/",
+            "/oauth2/applications/register/",
+            "/oauth2/authorized_tokens/",
+            "/oauth2/register/",
+            "/oauth2/device/",
+            "/oauth2/userinfo/",
+        ]:
+            self.assertEqual(self.client.get(url).status_code, 404, msg=url)
+
+    def test_authorize_without_a_project_is_not_found(self):
+        response = self.client.get(
+            "/oauth2/authorize/", {"client_id": "no-such-client", "response_type": "code"}
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_token_endpoint_is_mounted(self):
+        response = self.client.post("/oauth2/token/", {"grant_type": "authorization_code"})
+
+        self.assertNotEqual(response.status_code, 404)
 
 
 class AllowedHostsTests(TestCase):

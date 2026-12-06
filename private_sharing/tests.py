@@ -258,6 +258,19 @@ class DirectSharingOAuth2Tests(DirectSharingMixin, DirectSharingTestsMixin, Test
 
         self.assertEqual(response.status_code, 200)
 
+    def test_authorize_through_oauth2_path(self):
+        login = self.client.login(username="bacon", password="asdfqwerty")
+        self.assertTrue(login)
+
+        self.update_member(joined=False, authorized=False)
+
+        response = self.client.get(
+            "/oauth2/authorize/?client_id=test-key&response_type=code"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTemplateUsed(response, "private_sharing/authorize-oauth2.html")
+
     def test_authorize_if_already_authorized(self):
         login = self.client.login(username="bacon", password="asdfqwerty")
         self.assertTrue(login)
