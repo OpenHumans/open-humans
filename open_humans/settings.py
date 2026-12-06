@@ -15,6 +15,8 @@ import sys
 
 import dj_database_url
 import sentry_sdk
+
+from django.core.exceptions import ImproperlyConfigured
 from env_tools import apply_env, strtobool
 
 
@@ -134,7 +136,15 @@ if OAUTH2_DEBUG:
     oauth_log.addHandler(logging.StreamHandler(sys.stdout))
     oauth_log.setLevel(logging.DEBUG)
 
-ALLOWED_HOSTS = ["*"]
+# The hostnames the site answers to, comma-separated. Production and staging
+# refuse to start without them.
+if ENV in ["production", "staging"]:
+    allowed_hosts = os.getenv("ALLOWED_HOSTS", "")
+    if not allowed_hosts:
+        raise ImproperlyConfigured("Set ALLOWED_HOSTS to the site's hostnames.")
+    ALLOWED_HOSTS = [host.strip() for host in allowed_hosts.split(",")]
+else:
+    ALLOWED_HOSTS = ["localhost", "127.0.0.1", "[::1]"]
 
 CELERY_BROKER_URL = os.getenv("REDIS_URL")
 CELERY_TASK_SERIALIZER = "json"
