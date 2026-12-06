@@ -11,6 +11,7 @@ from django.templatetags.static import static
 from django.urls import reverse, NoReverseMatch
 from django.template.defaultfilters import stringfilter
 from django.template.loader_tags import do_include
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from common.utils import full_url as full_url_method
@@ -303,18 +304,16 @@ def render_user_badges(member, badge_class="mini-badge"):
         authorized=True,
         revoked=False,
     )
-    html = ""
-    for project in projects:
-        html += make_badge(project.project, badge_class=badge_class)
+    badges = [make_badge(project.project, badge_class=badge_class) for project in projects]
 
     try:
         participant = Participant.objects.get(member_id=member.id)
         if participant.enrolled:
-            html += make_badge("public_data", badge_class=badge_class)
+            badges.append(make_badge("public_data", badge_class=badge_class))
     except Participant.DoesNotExist:
         pass
 
-    return mark_safe(html)
+    return format_html_join("", "{}", ((badge,) for badge in badges))
 
 
 @register.simple_tag()
@@ -341,13 +340,12 @@ def make_badge(project, badge_class="oh-badge"):
             "href": reverse("activity", kwargs={"slug": project.slug}),
         }
 
-    return mark_safe(
+    return format_html(
         """<a href="{href}" class="{badge_class}">
             <img class="{badge_class}"
               src="{static_url}" alt="{name}" title="{name}">
-           </a>""".format(
-            **badge_data
-        )
+           </a>""",
+        **badge_data,
     )
 
 

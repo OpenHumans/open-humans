@@ -2,6 +2,7 @@ import csv
 from io import StringIO
 import os
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -31,7 +32,10 @@ from private_sharing.models import (
     OnSiteDataRequestProject,
 )
 
+from private_sharing.templatetags.private_sharing import erasure_requested_checkbox
+
 from .models import Member
+from .templatetags.utilities import make_badge
 
 UserModel = auth.get_user_model()
 
@@ -691,6 +695,31 @@ class CsrfErrorTests(TestCase):
         response = self.client.post("/account/logout/", {})
 
         self.assertEqual(response.status_code, 403)
+
+
+class ProjectNameEscapingTests(TestCase):
+    """
+    A project's name is coordinator-controlled, so HTML built from it must
+    escape it.
+    """
+
+    name = '"><script>alert(1)</script>'
+
+    def test_badge_escapes_project_name(self):
+        project = DataRequestProject(name=self.name, slug="evil")
+
+        html = make_badge(project)
+
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+
+    def test_erasure_checkbox_escapes_project_name(self):
+        project = DataRequestProject(name=self.name, erasure_supported=True)
+
+        html = erasure_requested_checkbox(SimpleNamespace(project=project))
+
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
 
 
 class ActivityPageTests(TestCase):
