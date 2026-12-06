@@ -1,5 +1,5 @@
 from django import template
-from django.utils.safestring import mark_safe
+from django.utils.html import format_html
 
 from private_sharing.models import DataRequestProject
 
@@ -23,6 +23,6 @@ def erasure_requested_checkbox(object):
     """
     erasure_supported = object.project.erasure_supported
     if erasure_supported == True:
-        return mark_safe(str(html).format(object.project.name))
+        return format_html(html, object.project.name)
     else:
         return ""
