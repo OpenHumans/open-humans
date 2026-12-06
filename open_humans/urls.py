@@ -31,7 +31,7 @@ urlpatterns = [
     # from data_import, but alternate name as it is not specific to import
     path("data-management/", include(data_import.urls, namespace="data-management")),
     # The URLs used for the OAuth2 dance (e.g. requesting an access token)
-    path("oauth2/", include("oauth2_provider.urls", namespace="oauth2_provider")),
+    path("oauth2/", include("open_humans.oauth2_urls", namespace="oauth2_provider")),
     # URLs used for private data sharing activities
     path("direct-sharing/", include(private_sharing.urls, namespace="direct-sharing")),
     # URLs used for the Open Humans: Public Data Sharing study.
