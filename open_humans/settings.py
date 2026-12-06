@@ -196,10 +196,10 @@ MIDDLEWARE = (
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
-    # Must come before AuthenticationMiddleware
+    # Lets project API clients send their token as ?access_token=. The API's
+    # own authentication classes read it; the website never logs in with it.
     "open_humans.middleware.QueryStringAccessTokenToBearerMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
-    "oauth2_provider.middleware.OAuth2TokenMiddleware",
     "allauth.account.middleware.AccountMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
@@ -408,7 +408,6 @@ WAFFLE_FLAG_MODEL = "open_humans.FeatureFlag"
 
 # ModelBackend before allauth + our User -> iexact email/username login
 AUTHENTICATION_BACKENDS = (
-    "oauth2_provider.backends.OAuth2Backend",
     "django.contrib.auth.backends.ModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
 )
