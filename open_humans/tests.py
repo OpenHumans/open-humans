@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from allauth.account.models import EmailAddress, EmailConfirmation
+from allauth.socialaccount.models import SocialAccount, SocialLogin
 from altcha import Payload, solve_challenge
 
 from django import forms
@@ -36,6 +37,8 @@ from private_sharing.models import (
 
 from private_sharing.templatetags.private_sharing import erasure_requested_checkbox
 
+from .account_views import existing_user_for_social_login
+from .forms import mark_provider_email_verified
 from .models import Member
 from .templatetags.utilities import make_badge
 
@@ -718,6 +721,97 @@ class ProjectNameEscapingTests(TestCase):
 
         self.assertNotIn("<script>", html)
         self.assertIn("&lt;script&gt;", html)
+
+
+class SocialLoginLinkingTests(TestCase):
+    """
+    A new social login is linked to an existing account only when both that
+    account and the provider vouch for the email address.
+    """
+
+    email = "owner@example.com"
+
+    def setUp(self):
+        self.owner = get_or_create_user("owner")
+        self.owner.emailaddress_set.all().delete()
+
+    def add_address(self, user, verified):
+        EmailAddress.objects.create(user=user, email=self.email, verified=verified)
+
+    def social_login(self, provider_verified):
+        return SocialLogin(
+            account=SocialAccount(
+                provider="google", uid="1", extra_data={"email": self.email.upper()}
+            ),
+            email_addresses=[EmailAddress(email=self.email, verified=provider_verified)],
+        )
+
+    def test_links_when_both_vouch(self):
+        self.add_address(self.owner, verified=True)
+
+        self.assertEqual(
+            existing_user_for_social_login(self.social_login(provider_verified=True)),
+            self.owner,
+        )
+
+    def test_does_not_link_to_unverified_address(self):
+        self.add_address(self.owner, verified=False)
+
+        self.assertIsNone(
+            existing_user_for_social_login(self.social_login(provider_verified=True))
+        )
+
+    def test_does_not_link_when_provider_does_not_verify(self):
+        self.add_address(self.owner, verified=True)
+
+        self.assertIsNone(
+            existing_user_for_social_login(self.social_login(provider_verified=False))
+        )
+
+    def test_unverified_copy_on_another_account_is_ignored(self):
+        self.add_address(self.owner, verified=True)
+        self.add_address(get_or_create_user("squatter"), verified=False)
+
+        self.assertEqual(
+            existing_user_for_social_login(self.social_login(provider_verified=True)),
+            self.owner,
+        )
+
+
+class SocialSignupEmailTests(TestCase):
+    """
+    Social signup marks the new member's address verified only when the
+    provider returned that address.
+    """
+
+    def social_login(self, email):
+        return SocialLogin(
+            account=SocialAccount(provider="google", uid="1", extra_data={}),
+            email_addresses=[EmailAddress(email=email, verified=True)],
+        )
+
+    def test_provider_address_is_verified(self):
+        user = get_or_create_user("socialjoiner")
+        user.emailaddress_set.all().delete()
+        EmailAddress.objects.create(user=user, email="joiner@example.com")
+
+        mark_provider_email_verified(
+            user, "Joiner@example.com", self.social_login("joiner@example.com")
+        )
+
+        self.assertTrue(user.emailaddress_set.get().verified)
+        self.assertEqual(user.email, "joiner@example.com")
+
+    def test_posted_address_the_provider_did_not_return_stays_unverified(self):
+        user = get_or_create_user("socialjoiner")
+        user.emailaddress_set.all().delete()
+        EmailAddress.objects.create(user=user, email="victim@example.com")
+
+        mark_provider_email_verified(
+            user, "victim@example.com", self.social_login("attacker@example.com")
+        )
+
+        self.assertFalse(user.emailaddress_set.get().verified)
 
 
 class ProjectTokenScopeTests(TestCase):

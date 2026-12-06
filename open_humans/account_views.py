@@ -207,6 +207,27 @@ class ConfirmEmailView(AllauthConfirmEmailView):
         return ret
 
 
+def existing_user_for_social_login(sociallogin):
+    """
+    Return the member a new social login belongs to, or None.
+
+    It belongs to a member only when that member has verified the email
+    address and the provider says the address is verified too; otherwise
+    anyone could claim an account by its email address.
+    """
+    email = sociallogin.account.extra_data.get("email")
+    if not email:
+        return None
+    provider_verified = any(
+        address.verified and address.email.lower() == email.lower()
+        for address in sociallogin.email_addresses
+    )
+    if not provider_verified:
+        return None
+    address = EmailAddress.objects.filter(email__iexact=email, verified=True).first()
+    return address.user if address else None
+
+
 class SocialSignupView(AllauthSocialSignupView):
     """
     Subclass Allauth's socialaccount.views.SignupView to specificy our template.
@@ -231,28 +252,20 @@ class SocialSignupView(AllauthSocialSignupView):
             extra_data = self.sociallogin.account.extra_data
         except AttributeError:
             return ret
-        # extract email
-        email = extra_data["email"]
-        if EmailAddress.objects.filter(email__iexact=email).exists():
-            # check that email exists.
-            # If the email does exist, and there is a social account associated
-            # with the user, then we don't have to do anything else
+        existing_user = existing_user_for_social_login(self.sociallogin)
+        if existing_user:
+            # If there is a social account associated with the user, then we
+            # don't have to do anything else
             if not self.sociallogin.is_existing:
-                # However, if the email exists, and there isn't a social
-                # account associated with that user, we need to associate the
-                # social account
+                # However, if there isn't a social account associated with
+                # that user, we need to associate the social account
                 # Allauth would perform this as part of the form.save step, but
                 # we are entirely bypassing the form.
-                account_emailaddress = EmailAddress.objects.get(email=email)
-                self.sociallogin.user = account_emailaddress.user
+                self.sociallogin.user = existing_user
                 # allauth (and us) uses the sociallogin user as a temporary
                 # holding space, and it already is largely filled out by
                 # allauth; we just need to set the user.
                 # This model does not get saved to the database.
-
-                # We're trusting social provided emails already
-                account_emailaddress.verified = True
-                account_emailaddress.save()
                 if not SocialAccount.objects.filter(
                     uid=self.sociallogin.account.uid,
                     provider=self.sociallogin.account.provider,
