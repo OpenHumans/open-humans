@@ -7,12 +7,14 @@ from urllib.parse import quote
 
 from django.conf import settings
 from django.contrib import auth
+from django.core import mail
 from django.test import TestCase
 from django.test.utils import override_settings
 from django.utils import timezone
 
 from oauth2_provider.models import AccessToken
 
+from common.tasks import send_emails
 from common.testing import BrowserTestCase, get_or_create_user, SmokeTestCase
 from data_import.models import DataType
 from open_humans.models import Member
@@ -134,6 +136,22 @@ class DirectSharingOnSiteTests(DirectSharingMixin, DirectSharingTestsMixin, Test
 
         response_json = response.json()
         self.assertEqual(response_json, "success")
+
+    def test_message_is_text_not_a_template(self):
+        member = self.update_member(joined=True, authorized=True)
+        mail.outbox = []
+
+        send_emails(
+            member.project.id,
+            [member.project_member_id],
+            "Subject",
+            "Your ID is {{ PROJECT_MEMBER_ID }}. {% load cache %}{{ 7|add:1 }} & <b>",
+        )
+
+        self.assertEqual(len(mail.outbox), 1)
+        body = mail.outbox[0].body
+        self.assertIn("Your ID is {}.".format(member.project_member_id), body)
+        self.assertIn("{% load cache %}{{ 7|add:1 }} & <b>", body)
 
     def test_message_deauthorized_member(self):
         member = self.update_member(joined=False, authorized=False, revoked=True)
