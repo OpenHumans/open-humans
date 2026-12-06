@@ -1,4 +1,5 @@
 import csv
+from datetime import timedelta
 from io import StringIO
 import os
 import tempfile
@@ -21,6 +22,7 @@ from django.test.utils import override_settings
 from django.urls import reverse
 from django.utils import timezone
 
+from oauth2_provider.models import AccessToken, get_application_model
 from rest_framework.test import APITestCase
 
 from common.altcha import AltchaField, new_challenge
@@ -720,6 +722,47 @@ class ProjectNameEscapingTests(TestCase):
 
         self.assertNotIn("<script>", html)
         self.assertIn("&lt;script&gt;", html)
+
+
+class ProjectTokenScopeTests(TestCase):
+    """
+    An access token a member gives a project works for the project API only,
+    not as a login to the website.
+    """
+
+    def setUp(self):
+        user = get_or_create_user("tokenholder")
+        Member.objects.create(user=user, name="Token Holder")
+        application = get_application_model().objects.create(
+            name="A project",
+            user=user,
+            client_type="confidential",
+            authorization_grant_type="authorization-code",
+            redirect_uris="https://project.example/callback",
+        )
+        self.token = AccessToken.objects.create(
+            user=user,
+            application=application,
+            token="member-token-for-a-project",
+            expires=timezone.now() + timedelta(hours=1),
+            scope="read",
+        )
+
+    def test_query_string_token_does_not_log_in(self):
+        response = self.client.get(
+            "/member/me/data/", {"access_token": self.token.token}
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/account/login/", response["Location"])
+
+    def test_bearer_token_does_not_log_in(self):
+        response = self.client.get(
+            "/member/me/data/", HTTP_AUTHORIZATION="Bearer " + self.token.token
+        )
+
+        self.assertEqual(response.status_code, 302)
+        self.assertIn("/account/login/", response["Location"])
 
 
 class AllowedHostsTests(TestCase):
