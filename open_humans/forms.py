@@ -13,7 +13,6 @@ from allauth.account.forms import (
     SignupForm as AllauthSignupForm,
     SetPasswordForm as AllauthSetPasswordForm,
 )
-from allauth.account.models import EmailAddress
 from allauth.account.utils import filter_users_by_email
 from allauth.socialaccount.forms import SignupForm as AllauthSocialSignupForm
 
@@ -268,14 +267,21 @@ class SocialSignupForm(AllauthSocialSignupForm):
         member.newsletter = self.cleaned_data["newsletter"]
         member.allow_user_messages = self.cleaned_data["allow_contact"]
         member.save()
-        # And, populate the email field in the user table
-        account_emailaddress = EmailAddress.objects.get(
-            email=self.cleaned_data["email"]
-        )
-        user.email = account_emailaddress.email
-        user.save()
-        # We are trusting emails provided by Facebook and Google
-        account_emailaddress.verified = True
-        account_emailaddress.save()
+        mark_provider_email_verified(user, self.cleaned_data["email"], self.sociallogin)
 
         return user
+
+
+def mark_provider_email_verified(user, email, sociallogin):
+    """
+    Set the new member's email from their signup, and mark the address
+    verified when the social provider returned it. The address comes from the
+    signup form, so one the provider did not return stays unverified.
+    """
+    account_emailaddress = user.emailaddress_set.get(email__iexact=email)
+    user.email = account_emailaddress.email
+    user.save()
+    provider_emails = {address.email.lower() for address in sociallogin.email_addresses}
+    if account_emailaddress.email.lower() in provider_emails:
+        account_emailaddress.verified = True
+        account_emailaddress.save()
