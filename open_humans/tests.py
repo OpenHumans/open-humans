@@ -905,3 +905,13 @@ class ActivityPageTests(TestCase):
             response = self.client.get("/activity/favorite-trance-tracks/")
 
         self.assertEqual(response.status_code, 200)
+
+
+class AboutPageTests(TestCase):
+    fixtures = ["open_humans/fixtures/test-data.json"]
+
+    def test_about_page_links_no_retired_hosts(self):
+        response = self.client.get("/about/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotContains(response, "exploratory.openhumans.org")
