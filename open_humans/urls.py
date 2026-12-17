@@ -23,6 +23,12 @@ urlpatterns = [
         "admin/",
         include((admin.site.urls[0], admin.site.urls[1]), namespace=admin.site.urls[2]),
     ),
+    # Keeps crawlers off data file downloads, which redirect to S3, and the
+    # API, whose public data listings carry S3 download links.
+    path(
+        "robots.txt",
+        TemplateView.as_view(template_name="robots.txt", content_type="text/plain"),
+    ),
     # Include Discourse SSO
     path(r"discourse/", include(discourse.urls)),
     # Include the various APIs here
