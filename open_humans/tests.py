@@ -915,3 +915,15 @@ class AboutPageTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertNotContains(response, "exploratory.openhumans.org")
+
+
+class RobotsTxtTests(TestCase):
+    def test_crawlers_are_kept_off_data_downloads_and_the_api(self):
+        response = self.client.get("/robots.txt")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "text/plain")
+        lines = response.content.decode().splitlines()
+        self.assertIn("User-agent: *", lines)
+        self.assertIn("Disallow: /data-management/", lines)
+        self.assertIn("Disallow: /api/", lines)
